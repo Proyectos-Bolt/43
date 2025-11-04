@@ -22,6 +22,9 @@ import {
   FastForward,
   ShoppingBag
 } from 'lucide-react';
+import { db } from './firebase';
+import { collection, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { auth } from './firebase';
 
 // [Otras interfaces y constantes como Position, TripData, RATES, etc. se mantienen igual]
 
@@ -1006,8 +1009,26 @@ function App() {
                 </div>
 
                 <button
-                  onClick={() => {
-                    setDailyEarnings(prev => prev + lastTripSummary.cost);
+                  onClick={async () => {
+                    const newEarnings = dailyEarnings + lastTripSummary.cost;
+                    setDailyEarnings(newEarnings);
+
+                    try {
+                      const user = auth.currentUser;
+                      if (user) {
+                        const today = new Date().toISOString().split('T')[0];
+                        const earningsRef = doc(db, 'gananciasDiarias', `${user.uid}_${today}`);
+                        await setDoc(earningsRef, {
+                          userId: user.uid,
+                          fecha: today,
+                          totalGanancias: newEarnings,
+                          ultimaActualizacion: serverTimestamp()
+                        }, { merge: true });
+                      }
+                    } catch (error) {
+                      console.error('Error al guardar ganancias:', error);
+                    }
+
                     setShowSummary(false);
                   }}
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition duration-200 shadow-lg"
